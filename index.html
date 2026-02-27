@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>PPM Monitoring System | PPM监控系统</title>
+   <script src="https://cdn.tailwindcss.com"></script>
+   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+   <style>
+       @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;600;700&family=Noto+Sans+JP:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;600;700&display=swap');
+       
+       body {
+           font-family: 'Inter', 'Noto Sans SC', 'Noto Sans JP', 'Noto Sans KR', sans-serif;
+           background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+           min-height: 100vh;
+       }
+
+       .glass-panel {
+           background: rgba(255, 255, 255, 0.05);
+           backdrop-filter: blur(10px);
+           border: 1px solid rgba(255, 255, 255, 0.1);
+       }
+
+       .lang-btn {
+           transition: all 0.3s ease;
+       }
+       .lang-btn.active {
+           background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+           color: white;
+           border-color: transparent;
+       }
+
+       .input-group { transition: all 0.3s ease; }
+       .input-group:focus-within { transform: translateY(-2px); }
+
+       @keyframes pulse-glow {
+           0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+           50% { box-shadow: 0 0 40px rgba(59, 130, 246, 0.8); }
+       }
+       .animate-glow { animation: pulse-glow 2s infinite; }
+
+       .table-row-enter { animation: slideIn 0.3s ease-out forwards; }
+       @keyframes slideIn {
+           from { opacity: 0; transform: translateX(-20px); }
+           to { opacity: 1; transform: translateX(0); }
+       }
+
+       .status-achieved { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
+       .status-not-achieved { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); }
+       
+       .chart-container { position: relative; height: 300px; width: 100%; }
+
+       /* Help Modal Styles */
+       .help-modal {
+           display: none;
+           position: fixed;
+           top: 0;
+           left: 0;
+           width: 100%;
+           height: 100%;
+           background: rgba(0, 0, 0, 0.8);
+           backdrop-filter: blur(5px);
+           z-index: 1000;
+           overflow-y: auto;
+       }
+       .help-modal.active {
+           display: flex;
+           align-items: center;
+           justify-content: center;
+           padding: 20px;
+       }
+       .help-content {
+           background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+           border: 1px solid rgba(255, 255, 255, 0.1);
+           max-width: 800px;
+           width: 100%;
+           max-height: 90vh;
+           overflow-y: auto;
+           border-radius: 20px;
+           position: relative;
+       }
+       .help-section {
+           border-left: 3px solid #3b82f6;
+           padding-left: 16px;
+           margin: 20px 0;
+       }
+       .formula-box {
+           background: rgba(59, 130, 246, 0.1);
+           border: 1px solid rgba(59, 130, 246, 0.3);
+           border-radius: 12px;
+           padding: 16px;
+           margin: 12px 0;
+           font-family: 'Courier New', monospace;
+       }
+       .step-number {
+           width: 28px;
+           height: 28px;
+           background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+           border-radius: 50%;
+           display: flex;
+           align-items: center;
+           justify-content: center;
+           color: white;
+           font-weight: bold;
+           font-size: 14px;
+           flex-shrink: 0;
+       }
+   </style>
+</head>
+<body class="p-4 md:p-8">
+   <!-- Help Button -->
+   <button onclick="openHelp()" class="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white rounded-full shadow-lg transform transition-all hover:scale-110 z-50 flex items-center justify-center group">
+       <i class="fas fa-question text-xl group-hover:rotate-12 transition-transform"></i>
+   </button>
+
+   <!-- Help Modal -->
+   <div id="helpModal" class="help-modal" onclick="closeHelpOnBackground(event)">
+       <div class="help-content glass-panel" onclick="event.stopPropagation()">
+           <!-- Header -->
+           <div class="sticky top-0 bg-slate-900/90 backdrop-blur-md border-b border-slate-700 p-6 flex justify-between items-center z-10">
+               <div class="flex items-center gap-3">
+                   <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                       <i class="fas fa-book-open text-blue-400"></i>
+                   </div>
+                   <div>
+                       <h2 class="text-xl font-bold text-white" data-i18n="helpTitle">Panduan Penggunaan</h2>
+                       <p class="text-sm text-slate-400" data-i18n="helpSubtitle">User Guide & PPM Explanation</p>
+                   </div>
+               </div>
+               <button onclick="closeHelp()" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors flex items-center justify-center">
+                   <i class="fas fa-times"></i>
+               </button>
+           </div>
+
+           <div class="p-6 space-y-6">
+               <!-- What is PPM Section -->
+               <div class="help-section">
+                   <h3 class="text-lg font-bold text-blue-400 mb-3 flex items-center gap-2">
+                       <i class="fas fa-info-circle"></i>
+                       <span data-i18n="whatIsPPM">Apa itu PPM?</span>
+                   </h3>
+                   <p class="text-slate-300 leading-relaxed mb-4" data-i18n="ppmDesc">
+                       PPM (Parts Per Minute) adalah metrik penting dalam manufaktur yang mengukur kecepatan produksi mesin. Ini menunjukkan berapa banyak unit (cell) yang dapat diproduksi oleh mesin dalam satu menit.
+                   </p>
+                   <div class="formula-box">
+                       <p class="text-slate-400 text-sm mb-2" data-i18n="ppmFormulaTitle">Rumus PPM:</p>
+                       <p class="text-white text-lg font-bold">PPM = 60 ÷ (Waktu per Cell dalam detik)</p>
+                       <p class="text-slate-400 text-sm mt-2" data-i18n="ppmFormulaDesc">
+                           Contoh: Jika satu cell membutuhkan 2 detik, maka PPM = 60 ÷ 2 = 30 PPM
+                       </p>
+                   </div>
+               </div>
+
+               <!-- How to Use Section -->
+               <div class="help-section">
+                   <h3 class="text-lg font-bold text-emerald-400 mb-4 flex items-center gap-2">
+                       <i class="fas fa-play-circle"></i>
+                       <span data-i18n="howToUse">Cara Menggunakan Sistem</span>
+                   </h3>
+                   
+                   <div class="space-y-4">
+                       <div class="flex gap-4">
+                           <div class="step-number">1</div>
+                           <div>
+                               <h4 class="font-semibold text-white mb-1" data-i18n="step1Title">Masukkan Informasi Mesin</h4>
+                               <p class="text-slate-400 text-sm" data-i18n="step1Desc">
+                                   Isi nama mesin, Design PPM (kapasitas teoritis), dan jumlah unit mesin. Target PPM akan dihitung otomatis.
+                               </p>
+                           </div>
+                       </div>
+
+                       <div class="flex gap-4">
+                           <div class="step-number">2</div>
+                           <div>
+                               <h4 class="font-semibold text-white mb-1" data-i18n="step2Title">Input Data Produksi Aktual</h4>
+                               <p class="text-slate-400 text-sm" data-i18n="step2Desc">
+                                   Masukkan total waktu produksi (dalam detik) dan total output (jumlah cell yang dihasilkan).
+                               </p>
+                           </div>
+                       </div>
+
+                       <div class="flex gap-4">
+                           <div class="step-number">3</div>
+                           <div>
+                               <h4 class="font-semibold text-white mb-1" data-i18n="step3Title">Review Hasil Perhitungan</h4>
+                               <p class="text-slate-400 text-sm" data-i18n="step3Desc">
+                                   Sistem akan menghitung Actual PPM dan menampilkan status achievement (Tercapai/Belum Tercapai) dengan indikator warna.
+                               </p>
+                           </div>
+                       </div>
+
+                       <div class="flex gap-4">
+                           <div class="step-number">4</div>
+                           <div>
+                               <h4 class="font-semibold text-white mb-1" data-i18n="step4Title">Tambahkan ke Monitoring</h4>
+                               <p class="text-slate-400 text-sm" data-i18n="step4Desc">
+                                   Klik tombol "Tambahkan ke Monitoring" untuk menyimpan data. Data akan muncul dalam tabel dan grafik.
+                               </p>
+                           </div>
+                       </div>
+                   </div>
+               </div>
+
+               <!-- Key Metrics Section -->
+               <div class="help-section">
+                   <h3 class="text-lg font-bold text-purple-400 mb-3 flex items-center gap-2">
+                       <i class="fas fa-chart-line"></i>
+                       <span data-i18n="keyMetrics">Metrik Penting</span>
+                   </h3>
+                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       <div class="bg-slate-800/50 rounded-lg p-4 border border-slate-700">
+                           <h4 class="font-semibold text-cyan-400 mb-2" data-i18n="designPPMTitle">Design PPM</h4>
+                           <p class="text-slate-400 text-sm" data-i18n="designPPMDesc">Kapasitas teoritis maksimum mesin sesuai spesifikasi pabrik.</p>
+                       </div>
+                       <div class="bg-slate-800/50 rounded-lg p-4 border border-slate-700">
+                           <h4 class="font-semibold text-indigo-400 mb-2" data-i18n="targetPPMTitle">Target PPM</h4>
+                           <p class="text-slate-400 text-sm" data-i18n="targetPPMDesc">Design PPM dibagi dengan jumlah mesin (untuk line balancing).</p>
+                       </div>
+                       <div class="bg-slate-800/50 rounded-lg p-4 border border-slate-700">
+                           <h4 class="font-semibold text-blue-400 mb-2" data-i18n="actualPPMTitle">Actual PPM</h4>
+                           <p class="text-slate-400 text-sm" data-i18n="actualPPMDesc">Kecepatan produksi aktual yang dihitung dari data waktu dan output.</p>
+                       </div>
+                       <div class="bg-slate-800/50 rounded-lg p-4 border border-slate-700">
+                           <h4 class="font-semibold text-emerald-400 mb-2" data-i18n="achievementTitle">Achievement %</h4>
+                           <p class="text-slate-400 text-sm" data-i18n="achievementDesc">Persentase Actual PPM terhadap Target PPM (≥100% = Tercapai).</p>
+                       </div>
+                   </div>
+               </div>
+
+               <!-- Tips Section -->
+               <div class="bg-gradient-to-r from-amber-900/20 to-orange-900/20 rounded-xl p-4 border border-amber-700/30">
+                   <h4 class="font-semibold text-amber-400 mb-2 flex items-center gap-2">
+                       <i class="fas fa-lightbulb"></i>
+                       <span data-i18n="tipsTitle">Tips Penggunaan</span>
+                   </h4>
+                   <ul class="text-slate-300 text-sm space-y-2 list-disc list-inside" data-i18n="tipsList">
+                       <li>Gunakan fitur Export Excel untuk melaporan</li>
+                       <li>Hapus data individual dengan tombol trash di tabel</li>
+                       <li>Ganti bahasa sesuai kebutuhan tim Anda</li>
+                       <li>Monitor tren achievement dari grafik batang</li>
+                   </ul>
+               </div>
+           </div>
+
+           <!-- Footer -->
+           <div class="sticky bottom-0 bg-slate-900/90 backdrop-blur-md border-t border-slate-700 p-4 flex justify-end">
+               <button onclick="closeHelp()" class="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium transition-colors" data-i18n="closeHelp">
+                   Tutup
+               </button>
+           </div>
+       </div>
+   </div>
+
+   <div class="max-w-7xl mx-auto">
+       <!-- Language Selector -->
+       <div class="flex justify-center mb-6 gap-2 flex-wrap">
+           <button onclick="setLanguage('id')" class="lang-btn px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-700 text-sm font-medium" data-lang="id">🇮🇩 Indonesia</button>
+           <button onclick="setLanguage('en')" class="lang-btn px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-700 text-sm font-medium" data-lang="en">🇬🇧 English</button>
+           <button onclick="setLanguage('zh')" class="lang-btn px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-700 text-sm font-medium" data-lang="zh">🇨🇳 中文</button>
+           <button onclick="setLanguage('jp')" class="lang-btn px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-700 text-sm font-medium" data-lang="jp">🇯🇵 日本語</button>
+           <button onclick="setLanguage('kr')" class="lang-btn px-4 py-2 rounded-lg border border-slate-600 text-slate-300 hover:bg-slate-700 text-sm font-medium" data-lang="kr">🇰🇷 한국어</button>
+       </div>
+
+       <!-- Header -->
+       <div class="text-center mb-8">
+           <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-500/20 mb-4 animate-glow">
+               <i class="fas fa-industry text-3xl text-blue-400"></i>
+           </div>
+           <h1 class="text-3xl md:text-4xl font-bold text-white mb-2" data-i18n="title">Sistem Monitoring PPM</h1>
+           <p class="text-slate-400" data-i18n="subtitle">Parts Per Minute - Target vs Actual Achievement</p>
+       </div>
+
+       <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+           <!-- Left Column: Input Form -->
+           <div class="xl:col-span-1 space-y-6">
+               <!-- Machine Info Card -->
+               <div class="glass-panel rounded-2xl p-6 shadow-2xl">
+                   <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                       <i class="fas fa-cog text-blue-400"></i><span data-i18n="machineInfo">Informasi Mesin</span>
+                   </h2>
+                   
+                   <div class="space-y-4">
+                       <!-- Nama Mesin -->
+                       <div class="input-group">
+                           <label class="block text-sm font-medium text-slate-300 mb-2">
+                               <i class="fas fa-tag mr-2 text-purple-400"></i><span data-i18n="machineName">Nama Mesin</span>
+                           </label>
+                           <input type="text" id="machineName" data-placeholder="machineNamePlaceholder"
+                               class="w-full bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all">
+                       </div>
+
+                       <!-- Design PPM -->
+                       <div class="input-group">
+                           <label class="block text-sm font-medium text-slate-300 mb-2">
+                               <i class="fas fa-drafting-compass mr-2 text-cyan-400"></i><span data-i18n="designPPM">Design PPM</span>
+                           </label>
+                           <div class="relative">
+                               <input type="number" id="designPPM" step="0.01" data-placeholder="designPPMPlaceholder"
+                                   class="w-full bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                                   oninput="calculateTarget()">
+                               <span class="absolute right-4 top-3.5 text-slate-500 text-sm">PPM</span>
+                           </div>
+                       </div>
+
+                       <!-- Jumlah Mesin -->
+                       <div class="input-group">
+                           <label class="block text-sm font-medium text-slate-300 mb-2">
+                               <i class="fas fa-server mr-2 text-orange-400"></i><span data-i18n="machineCount">Jumlah Mesin</span>
+                           </label>
+                           <div class="relative">
+                               <input type="number" id="machineCount" min="1" step="1" data-placeholder="machineCountPlaceholder"
+                                   class="w-full bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                                   oninput="calculateTarget()">
+                               <span class="absolute right-4 top-3.5 text-slate-500 text-sm" data-i18n="unit">unit</span>
+                           </div>
+                       </div>
+
+                       <!-- Target PPM -->
+                       <div class="bg-gradient-to-r from-indigo-900/40 to-purple-900/40 rounded-xl p-4 border border-indigo-500/30">
+                           <div class="flex justify-between items-center">
+                               <div>
+                                   <p class="text-indigo-300 text-sm font-semibold uppercase tracking-wider" data-i18n="targetPPM">Target PPM</p>
+                                   <p class="text-xs text-slate-400 mt-1" data-i18n="targetFormula">Design PPM ÷ Jumlah Mesin</p>
+                               </div>
+                               <div class="text-right">
+                                   <span id="targetPPM" class="text-3xl font-bold text-white">0.00</span>
+                                   <span class="text-indigo-300 text-sm ml-1">PPM</span>
+                               </div>
+                           </div>
+                       </div>
+                   </div>
+               </div>
+
+               <!-- Actual Data Card -->
+               <div class="glass-panel rounded-2xl p-6 shadow-2xl">
+                   <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                       <i class="fas fa-stopwatch text-emerald-400"></i><span data-i18n="actualData">Data Aktual</span>
+                   </h2>
+                   
+                   <div class="space-y-4">
+                       <div class="input-group">
+                           <label class="block text-sm font-medium text-slate-300 mb-2">
+                               <i class="fas fa-clock mr-2 text-blue-400"></i><span data-i18n="totalTime">Total Waktu (detik)</span>
+                           </label>
+                           <div class="relative">
+                               <input type="number" id="totalTime" step="0.01" data-placeholder="totalTimePlaceholder"
+                                   class="w-full bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                                   oninput="calculateActual()">
+                               <span class="absolute right-4 top-3.5 text-slate-500 text-sm" data-i18n="seconds">detik</span>
+                           </div>
+                       </div>
+
+                       <div class="input-group">
+                           <label class="block text-sm font-medium text-slate-300 mb-2">
+                               <i class="fas fa-cubes mr-2 text-purple-400"></i><span data-i18n="totalOutput">Jumlah Output (Cell)</span>
+                           </label>
+                           <div class="relative">
+                               <input type="number" id="totalOutput" step="1" data-placeholder="totalOutputPlaceholder"
+                                   class="w-full bg-slate-800/50 border border-slate-600 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                                   oninput="calculateActual()">
+                               <span class="absolute right-4 top-3.5 text-slate-500 text-sm">cell</span>
+                           </div>
+                       </div>
+
+                       <div class="bg-slate-800/30 rounded-xl p-4 border border-slate-700/50">
+                           <div class="flex justify-between items-center mb-2">
+                               <div><p class="text-slate-400 text-sm" data-i18n="timePerCell">Waktu per Cell</p></div>
+                               <span id="timePerCell" class="text-xl font-bold text-emerald-400">0.00 <span class="text-sm text-slate-400" data-i18n="secondsShort">detik</span></span>
+                           </div>
+                           <div class="flex justify-between items-center pt-2 border-t border-slate-700/50">
+                               <div><p class="text-blue-300 text-sm font-semibold" data-i18n="actualPPM">Actual PPM</p></div>
+                               <span id="actualPPM" class="text-2xl font-bold text-white">0.00</span>
+                           </div>
+                       </div>
+
+                       <div id="achievementStatus" class="rounded-xl p-4 border text-center hidden">
+                           <p class="text-sm font-medium mb-1" data-i18n="status">Status Achievement</p>
+                           <p id="achievementText" class="text-2xl font-bold"></p>
+                           <p id="achievementPercent" class="text-sm mt-1 opacity-90"></p>
+                       </div>
+
+                       <button onclick="addRecord()" 
+                           class="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold py-4 rounded-xl shadow-lg transform transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 group">
+                           <i class="fas fa-plus-circle group-hover:rotate-12 transition-transform"></i>
+                           <span data-i18n="addButton">Tambahkan ke Monitoring</span>
+                       </button>
+                   </div>
+               </div>
+           </div>
+
+           <!-- Right Column: Dashboard -->
+           <div class="xl:col-span-2 space-y-6">
+               <!-- Chart Section -->
+               <div class="glass-panel rounded-2xl p-6 shadow-2xl">
+                   <div class="flex justify-between items-center mb-4">
+                       <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                           <i class="fas fa-chart-bar text-yellow-400"></i><span data-i18n="chartTitle">Grafik Achievement PPM</span>
+                       </h2>
+                       <div class="flex gap-2 text-xs">
+                           <span class="flex items-center gap-1 text-slate-400"><div class="w-3 h-3 rounded-full bg-emerald-500"></div><span data-i18n="achieved">Achieved</span></span>
+                           <span class="flex items-center gap-1 text-slate-400"><div class="w-3 h-3 rounded-full bg-red-500"></div><span data-i18n="notAchieved">Not Achieved</span></span>
+                       </div>
+                   </div>
+                   <div class="chart-container">
+                       <canvas id="ppmChart"></canvas>
+                   </div>
+               </div>
+
+               <!-- Data Table -->
+               <div class="glass-panel rounded-2xl p-6 shadow-2xl">
+                   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                       <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                           <i class="fas fa-table text-blue-400"></i><span data-i18n="tableTitle">Data Monitoring PPM</span>
+                       </h2>
+                       <div class="flex gap-2">
+                           <button onclick="clearAll()" class="px-3 py-1.5 text-xs font-medium text-red-400 hover:text-red-300 bg-red-400/10 hover:bg-red-400/20 rounded-lg transition-colors">
+                               <i class="fas fa-trash-alt mr-1"></i><span data-i18n="clearAll">Hapus Semua</span>
+                           </button>
+                           <button onclick="exportToExcel()" class="px-3 py-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 bg-emerald-400/10 hover:bg-emerald-400/20 rounded-lg transition-colors">
+                               <i class="fas fa-file-excel mr-1"></i><span data-i18n="exportExcel">Export Excel</span>
+                           </button>
+                       </div>
+                   </div>
+
+                   <div class="overflow-x-auto rounded-xl border border-slate-700/50 max-h-96 overflow-y-auto">
+                       <table class="w-full text-left border-collapse text-sm">
+                           <thead class="sticky top-0 z-10">
+                               <tr class="bg-slate-800 text-slate-300 text-xs uppercase tracking-wider">
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700" data-i18n="colNo">No</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700" data-i18n="colMachine">Nama Mesin</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-cyan-400" data-i18n="colDesign">Design</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-orange-400" data-i18n="colUnits">Unit</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-indigo-400" data-i18n="colTarget">Target</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700" data-i18n="colTime">Waktu</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700" data-i18n="colOutput">Output</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-blue-400" data-i18n="colActual">Actual</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-center" data-i18n="colStatus">Status</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-center">%</th>
+                                   <th class="px-3 py-3 font-semibold border-b border-slate-700 text-center" data-i18n="colAction">Aksi</th>
+                               </tr>
+                           </thead>
+                           <tbody id="tableBody" class="text-slate-300 divide-y divide-slate-700/50">
+                               <tr id="emptyState">
+                                   <td colspan="11" class="px-4 py-12 text-center text-slate-500">
+                                       <i class="fas fa-inbox text-4xl mb-3 opacity-30"></i>
+                                       <p data-i18n="emptyTitle">Belum ada data monitoring</p>
+                                       <p class="text-xs mt-1" data-i18n="emptySubtitle">Isi form di samping untuk menambahkan data</p>
+                                   </td>
+                               </tr>
+                           </tbody>
+                       </table>
+                   </div>
+
+                   <div class="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+                       <div class="bg-slate-800/30 rounded-lg p-3 border border-slate-700/30">
+                           <p class="text-xs text-slate-500 mb-1" data-i18n="statTotal">Total Records</p>
+                           <p id="totalRecords" class="text-xl font-bold text-white">0</p>
+                       </div>
+                       <div class="bg-emerald-900/20 rounded-lg p-3 border border-emerald-700/30">
+                           <p class="text-xs text-emerald-500 mb-1" data-i18n="statAchieved">Achieved</p>
+                           <p id="achievedCount" class="text-xl font-bold text-emerald-400">0</p>
+                       </div>
+                       <div class="bg-red-900/20 rounded-lg p-3 border border-red-700/30">
+                           <p class="text-xs text-red-500 mb-1" data-i18n="statNotAchieved">Not Achieved</p>
+                           <p id="notAchievedCount" class="text-xl font-bold text-red-400">0</p>
+                       </div>
+                       <div class="bg-blue-900/20 rounded-lg p-3 border border-blue-700/30">
+                           <p class="text-xs text-blue-500 mb-1" data-i18n="statAvg">Avg Achievement</p>
+                           <p id="avgAchievement" class="text-xl font-bold text-blue-400">0%</p>
+                       </div>
+                   </div>
+               </div>
+           </div>
+       </div>
+
+       <p class="text-center text-slate-600 text-xs mt-8">
+           PPM Monitoring System &copy; 2024 | Multi-Language Support
+       </p>
+   </div>
+
+   <script>
+       // Translations
+       const translations = {
+           id: {
+               title: "Sistem Monitoring PPM",
+               subtitle: "Parts Per Minute - Target vs Actual Achievement",
+               machineInfo: "Informasi Mesin",
+               machineName: "Nama Mesin",
+               machineNamePlaceholder: "Contoh: Injection Molding A1",
+               designPPM: "Design PPM",
+               designPPMPlaceholder: "PPM desain teoritis...",
+               machineCount: "Jumlah Mesin",
+               machineCountPlaceholder: "Jumlah unit mesin...",
+               unit: "unit",
+               targetPPM: "Target PPM",
+               targetFormula: "Design PPM ÷ Jumlah Mesin",
+               actualData: "Data Aktual",
+               totalTime: "Total Waktu (detik)",
+               totalTimePlaceholder: "Total waktu produksi...",
+               seconds: "detik",
+               totalOutput: "Jumlah Output (Cell)",
+               totalOutputPlaceholder: "Total unit produced...",
+               timePerCell: "Waktu per Cell",
+               secondsShort: "detik",
+               actualPPM: "Actual PPM",
+               status: "Status Achievement",
+               addButton: "Tambahkan ke Monitoring",
+               chartTitle: "Grafik Achievement PPM",
+               achieved: "Tercapai",
+               notAchieved: "Belum Tercapai",
+               tableTitle: "Data Monitoring PPM",
+               clearAll: "Hapus Semua",
+               exportExcel: "Export Excel",
+               colNo: "No",
+               colMachine: "Nama Mesin",
+               colDesign: "Design",
+               colUnits: "Unit",
+               colTarget: "Target",
+               colTime: "Waktu",
+               colOutput: "Output",
+               colActual: "Actual",
+               colStatus: "Status",
+               colAction: "Aksi",
+               emptyTitle: "Belum ada data monitoring",
+               emptySubtitle: "Isi form di samping untuk menambahkan data",
+               statTotal: "Total Records",
+               statAchieved: "Tercapai",
+               statNotAchieved: "Belum Tercapai",
+               statAvg: "Rata-rata",
+               achievedStatus: "TERCAPAI",
+               notAchievedStatus: "BELUM TERCAPAI",
+               confirmClear: "Apakah Anda yakin ingin menghapus semua data?",
+               noData: "Tidak ada data untuk diexport!",
+               fillAll: "Mohon lengkapi semua field!",
+               // Help translations
+               helpTitle: "Panduan Penggunaan",
+               helpSubtitle: "User Guide & PPM Explanation",
+               whatIsPPM: "Apa itu PPM?",
+               ppmDesc: "PPM (Parts Per Minute) adalah metrik penting dalam manufaktur yang mengukur kecepatan produksi mesin. Ini menunjukkan berapa banyak unit (cell) yang dapat diproduksi oleh mesin dalam satu menit.",
+               ppmFormulaTitle: "Rumus PPM:",
+               ppmFormulaDesc: "Contoh: Jika satu cell membutuhkan 2 detik, maka PPM = 60 ÷ 2 = 30 PPM",
+               howToUse: "Cara Menggunakan Sistem",
+               step1Title: "Masukkan Informasi Mesin",
+               step1Desc: "Isi nama mesin, Design PPM (kapasitas teoritis), dan jumlah unit mesin. Target PPM akan dihitung otomatis.",
+               step2Title: "Input Data Produksi Aktual",
+               step2Desc: "Masukkan total waktu produksi (dalam detik) dan total output (jumlah cell yang dihasilkan).",
+               step3Title: "Review Hasil Perhitungan",
+               step3Desc: "Sistem akan menghitung Actual PPM dan menampilkan status achievement (Tercapai/Belum Tercapai) dengan indikator warna.",
+               step4Title: "Tambahkan ke Monitoring",
+               step4Desc: "Klik tombol 'Tambahkan ke Monitoring' untuk menyimpan data. Data akan muncul dalam tabel dan grafik.",
+               keyMetrics: "Metrik Penting",
+               designPPMTitle: "Design PPM",
+               designPPMDesc: "Kapasitas teoritis maksimum mesin sesuai spesifikasi pabrik.",
+               targetPPMTitle: "Target PPM",
+               targetPPMDesc: "Design PPM dibagi dengan jumlah mesin (untuk line balancing).",
+               actualPPMTitle: "Actual PPM",
+               actualPPMDesc: "Kecepatan produksi aktual yang dihitung dari data waktu dan output.",
+               achievementTitle: "Achievement %",
+               achievementDesc: "Persentase Actual PPM terhadap Target PPM (≥100% = Tercapai).",
+               tipsTitle: "Tips Penggunaan",
+               tipsList: "<li>Gunakan fitur Export Excel untuk melaporan</li><li>Hapus data individual dengan tombol trash di tabel</li><li>Ganti bahasa sesuai kebutuhan tim Anda</li><li>Monitor tren achievement dari grafik batang</li>",
+               closeHelp: "Tutup"
+           },
+           en: {
+               title: "PPM Monitoring System",
+               subtitle: "Parts Per Minute - Target vs Actual Achievement",
+               machineInfo: "Machine Information",
+               machineName: "Machine Name",
+               machineNamePlaceholder: "Ex: Injection Molding A1",
+               designPPM: "Design PPM",
+               designPPMPlaceholder: "Theoretical design PPM...",
+               machineCount: "Machine Count",
+               machineCountPlaceholder: "Number of machines...",
+               unit: "units",
+               targetPPM: "Target PPM",
+               targetFormula: "Design PPM ÷ Machine Count",
+               actualData: "Actual Data",
+               totalTime: "Total Time (seconds)",
+               totalTimePlaceholder: "Total production time...",
+               seconds: "seconds",
+               totalOutput: "Total Output (Cell)",
+               totalOutputPlaceholder: "Total units produced...",
+               timePerCell: "Time per Cell",
+               secondsShort: "sec",
+               actualPPM: "Actual PPM",
+               status: "Achievement Status",
+               addButton: "Add to Monitoring",
+               chartTitle: "PPM Achievement Chart",
+               achieved: "Achieved",
+               notAchieved: "Not Achieved",
+               tableTitle: "PPM Monitoring Data",
+               clearAll: "Clear All",
+               exportExcel: "Export Excel",
+               colNo: "No",
+               colMachine: "Machine Name",
+               colDesign: "Design",
+               colUnits: "Units",
+               colTarget: "Target",
+               colTime: "Time",
+               colOutput: "Output",
+               colActual: "Actual",
+               colStatus: "Status",
+               colAction: "Action",
+               emptyTitle: "No monitoring data yet",
+               emptySubtitle: "Fill in the form to add data",
+               statTotal: "Total Records",
+               statAchieved: "Achieved",
+               statNotAchieved: "Not Achieved",
+               statAvg: "Avg Achievement",
+               achievedStatus: "ACHIEVED",
+               notAchievedStatus: "NOT ACHIEVED",
+               confirmClear: "Are you sure you want to clear all data?",
+               noData: "No data to export!",
+               fillAll: "Please fill in all fields!",
+               // Help translations
+               helpTitle: "User Guide",
+               helpSubtitle: "How to Use & PPM Explanation",
+               whatIsPPM: "What is PPM?",
+               ppmDesc: "PPM (Parts Per Minute) is a crucial manufacturing metric that measures machine production speed. It indicates how many units (cells) a machine can produce in one minute.",
+               ppmFormulaTitle: "PPM Formula:",
+               ppmFormulaDesc: "Example: If one cell takes 2 seconds, then PPM = 60 ÷ 2 = 30 PPM",
+               howToUse: "How to Use the System",
+               step1Title: "Enter Machine Information",
+               step1Desc: "Fill in machine name, Design PPM (theoretical capacity), and number of machine units. Target PPM will be calculated automatically.",
+               step2Title: "Input Actual Production Data",
+               step2Desc: "Enter total production time (in seconds) and total output (number of cells produced).",
+               step3Title: "Review Calculation Results",
+               step3Desc: "The system will calculate Actual PPM and display achievement status (Achieved/Not Achieved) with color indicators.",
+               step4Title: "Add to Monitoring",
+               step4Desc: "Click 'Add to Monitoring' button to save data. Data will appear in the table and chart.",
+               keyMetrics: "Key Metrics",
+               designPPMTitle: "Design PPM",
+               designPPMDesc: "Maximum theoretical machine capacity according to factory specifications.",
+               targetPPMTitle: "Target PPM",
+               targetPPMDesc: "Design PPM divided by number of machines (for line balancing).",
+               actualPPMTitle: "Actual PPM",
+               actualPPMDesc: "Actual production speed calculated from time and output data.",
+               achievementTitle: "Achievement %",
+               achievementDesc: "Percentage of Actual PPM against Target PPM (≥100% = Achieved).",
+               tipsTitle: "Usage Tips",
+               tipsList: "<li>Use Export Excel feature for reporting</li><li>Delete individual records using trash button in table</li><li>Switch language according to your team needs</li><li>Monitor achievement trends from bar chart</li>",
+               closeHelp: "Close"
+           },
+           zh: {
+               title: "PPM监控系统",
+               subtitle: "每分钟零件数 - 目标与实际达成对比",
+               machineInfo: "设备信息",
+               machineName: "设备名称",
+               machineNamePlaceholder: "例如：注塑机 A1",
+               designPPM: "设计PPM",
+               designPPMPlaceholder: "理论设计PPM...",
+               machineCount: "设备数量",
+               machineCountPlaceholder: "设备台数...",
+               unit: "台",
+               targetPPM: "目标PPM",
+               targetFormula: "设计PPM ÷ 设备数量",
+               actualData: "实际数据",
+               totalTime: "总时间（秒）",
+               totalTimePlaceholder: "总生产时间...",
+               seconds: "秒",
+               totalOutput: "总产量（件）",
+               totalOutputPlaceholder: "总生产件数...",
+               timePerCell: "每件耗时",
+               secondsShort: "秒",
+               actualPPM: "实际PPM",
+               status: "达成状态",
+               addButton: "添加到监控",
+               chartTitle: "PPM达成图表",
+               achieved: "已达成",
+               notAchieved: "未达成",
+               tableTitle: "PPM监控数据",
+               clearAll: "清空全部",
+               exportExcel: "导出Excel",
+               colNo: "序号",
+               colMachine: "设备名称",
+               colDesign: "设计值",
+               colUnits: "台数",
+               colTarget: "目标值",
+               colTime: "时间",
+               colOutput: "产量",
+               colActual: "实际值",
+               colStatus: "状态",
+               colAction: "操作",
+               emptyTitle: "暂无监控数据",
+               emptySubtitle: "请填写左侧表单添加数据",
+               statTotal: "总记录数",
+               statAchieved: "已达成",
+               statNotAchieved: "未达成",
+               statAvg: "平均达成率",
+               achievedStatus: "已达成",
+               notAchievedStatus: "未达成",
+               confirmClear: "确定要清空所有数据吗？",
+               noData: "没有可导出的数据！",
+               fillAll: "请填写所有字段！",
+               // Help translations
+               helpTitle: "使用指南",
+               helpSubtitle: "使用说明与PPM解释",
+               whatIsPPM: "什么是PPM？",
+               ppmDesc: "PPM（每分钟零件数）是制造业中衡量设备生产速度的重要指标。它表示设备在一分钟内可以生产多少单位（件）。",
+               ppmFormulaTitle: "PPM公式：",
+               ppmFormulaDesc: "示例：如果生产一件需要2秒，则 PPM = 60 ÷ 2 = 30 PPM",
+               howToUse: "如何使用系统",
+               step1Title: "输入设备信息",
+               step1Desc: "填写设备名称、设计PPM（理论产能）和设备台数。目标PPM将自动计算。",
+               step2Title: "输入实际生产数据",
+               step2Desc: "输入总生产时间（秒）和总产量（生产件数）。",
+               step3Title: "查看计算结果",
+               step3Desc: "系统将计算实际PPM并显示达成状态（已达成/未达成）及颜色指示。",
+               step4Title: "添加到监控",
+               step4Desc: "点击'添加到监控'按钮保存数据。数据将显示在表格和图表中。",
+               keyMetrics: "关键指标",
+               designPPMTitle: "设计PPM",
+               designPPMDesc: "根据工厂规格的设备最大理论产能。",
+               targetPPMTitle: "目标PPM",
+               targetPPMDesc: "设计PPM除以设备台数（用于产线平衡）。",
+               actualPPMTitle: "实际PPM",
+               actualPPMDesc: "根据时间和产量数据计算的实际生产速度。",
+               achievementTitle: "达成率 %",
+               achievementDesc: "实际PPM相对于目标PPM的百分比（≥100% = 已达成）。",
+               tipsTitle: "使用技巧",
+               tipsList: "<li>使用导出Excel功能生成报告</li><li>使用表格中的删除按钮删除单条记录</li><li>根据团队需求切换语言</li><li>从柱状图监控达成趋势</li>",
+               closeHelp: "关闭"
+           },
+           jp: {
+               title: "PPM監視システム",
+               subtitle: "パーツパーミニット - 目標対実績達成",
+               machineInfo: "設備情報",
+               machineName: "設備名",
+               machineNamePlaceholder: "例：射出成形機 A1",
+               designPPM: "設計PPM",
+               designPPMPlaceholder: "理論設計PPM...",
+               machineCount: "設備台数",
+               machineCountPlaceholder: "設備の台数...",
+               unit: "台",
+               targetPPM: "目標PPM",
+               targetFormula: "設計PPM ÷ 設備台数",
+               actualData: "実績データ",
+               totalTime: "合計時間（秒）",
+               totalTimePlaceholder: "総生産時間...",
+               seconds: "秒",
+               totalOutput: "総生産数（個）",
+               totalOutputPlaceholder: "総生産個数...",
+               timePerCell: "個あたり時間",
+               secondsShort: "秒",
+               actualPPM: "実績PPM",
+               status: "達成状況",
+               addButton: "監視に追加",
+               chartTitle: "PPM達成グラフ",
+               achieved: "達成",
+               notAchieved: "未達成",
+               tableTitle: "PPM監視データ",
+               clearAll: "全削除",
+               exportExcel: "Excel出力",
+               colNo: "No",
+               colMachine: "設備名",
+               colDesign: "設計値",
+               colUnits: "台数",
+               colTarget: "目標値",
+               colTime: "時間",
+               colOutput: "生産数",
+               colActual: "実績値",
+               colStatus: "状態",
+               colAction: "操作",
+               emptyTitle: "監視データがありません",
+               emptySubtitle: "フォームに入力してデータを追加してください",
+               statTotal: "総記録数",
+               statAchieved: "達成",
+               statNotAchieved: "未達成",
+               statAvg: "平均達成率",
+               achievedStatus: "達成",
+               notAchievedStatus: "未達成",
+               confirmClear: "すべてのデータを削除してもよろしいですか？",
+               noData: "エクスポートするデータがありません！",
+               fillAll: "すべての項目を入力してください！",
+               // Help translations
+               helpTitle: "ユーザーガイド",
+               helpSubtitle: "使用方法とPPMの説明",
+               whatIsPPM: "PPMとは？",
+               ppmDesc: "PPM（Parts Per Minute）は、製造業で機械の生産速度を測定する重要な指標です。1分間に何個のユニット（セル）を生産できるかを示します。",
+               ppmFormulaTitle: "PPMの計算式：",
+               ppmFormulaDesc: "例：1セルに2秒かかる場合、PPM = 60 ÷ 2 = 30 PPM",
+               howToUse: "システムの使用方法",
+               step1Title: "設備情報を入力",
+               step1Desc: "設備名、設計PPM（理論能力）、設備台数を入力します。目標PPMは自動計算されます。",
+               step2Title: "実績生産データを入力",
+               step2Desc: "総生産時間（秒）と総生産数（生産セル数）を入力します。",
+               step3Title: "計算結果を確認",
+               step3Desc: "システムが実績PPMを計算し、達成状況（達成/未達成）をカラーインジケーター付きで表示します。",
+               step4Title: "監視に追加",
+               step4Desc: "「監視に追加」ボタンをクリックしてデータを保存します。データはテーブルとグラフに表示されます。",
+               keyMetrics: "主要指標",
+               designPPMTitle: "設計PPM",
+               designPPMDesc: "工場仕様書に基づく機械の最大理論能力。",
+               targetPPMTitle: "目標PPM",
+               targetPPMDesc: "設計PPMを設備台数で割った値（ライン平衡用）。",
+               actualPPMTitle: "実績PPM",
+               actualPPMDesc: "時間と生産データから計算された実際の生産速度。",
+               achievementTitle: "達成率 %",
+               achievementDesc: "目標PPMに対する実績PPMの割合（≥100% = 達成）。",
+               tipsTitle: "使用のヒント",
+               tipsList: "<li>レポート作成にはExcel出力機能を使用</li><li>テーブルの削除ボタンで個別レコードを削除</li><li>チームのニーズに応じて言語を切り替え</li><li>棒グラフで達成トレンドを監視</li>",
+               closeHelp: "閉じる"
+           },
+           kr: {
+               title: "PPM 모니터링 시스템",
+               subtitle: "분당 부품 수 - 목표 대 실적 달성",
+               machineInfo: "설비 정보",
+               machineName: "설비명",
+               machineNamePlaceholder: "예: 사출성형기 A1",
+               designPPM: "설계 PPM",
+               designPPMPlaceholder: "이론적 설계 PPM...",
+               machineCount: "설비 대수",
+               machineCountPlaceholder: "설비 대수...",
+               unit: "대",
+               targetPPM: "목표 PPM",
+               targetFormula: "설계 PPM ÷ 설비 대수",
+               actualData: "실적 데이터",
+               totalTime: "총 시간 (초)",
+               totalTimePlaceholder: "총 생산 시간...",
+               seconds: "초",
+               totalOutput: "총 생산량 (개)",
+               totalOutputPlaceholder: "총 생산 개수...",
+               timePerCell: "개당 시간",
+               secondsShort: "초",
+               actualPPM: "실적 PPM",
+               status: "달성 상태",
+               addButton: "모니터링에 추가",
+               chartTitle: "PPM 달성 차트",
+               achieved: "달성",
+               notAchieved: "미달성",
+               tableTitle: "PPM 모니터링 데이터",
+               clearAll: "전체 삭제",
+               exportExcel: "Excel보내기",
+               colNo: "번호",
+               colMachine: "설비명",
+               colDesign: "설계값",
+               colUnits: "대수",
+               colTarget: "목표값",
+               colTime: "시간",
+               colOutput: "생산량",
+               colActual: "실적값",
+               colStatus: "상태",
+               colAction: "작업",
+               emptyTitle: "모니터링 데이터 없음",
+               emptySubtitle: "양식을 작성하여 데이터를 추가하세요",
+               statTotal: "총 기록",
+               statAchieved: "달성",
+               statNotAchieved: "미달성",
+               statAvg: "평균 달성률",
+               achievedStatus: "달성",
+               notAchievedStatus: "미달성",
+               confirmClear: "모든 데이터를 삭제하시겠습니까?",
+               noData: "보낼 데이터가 없습니다!",
+               fillAll: "모든 필드를 입력하세요!",
+               // Help translations
+               helpTitle: "사용자 가이드",
+               helpSubtitle: "사용 방법 및 PPM 설명",
+               whatIsPPM: "PPM이란?",
+               ppmDesc: "PPM(Parts Per Minute)은 제조업에서 기계의 생산 속도를 측정하는 중요한 지표입니다. 기계가 1분에 생산할 수 있는 단위(셀) 수를 나타냅니다.",
+               ppmFormulaTitle: "PPM 공식:",
+               ppmFormulaDesc: "예: 한 셀에 2초가 소요되면, PPM = 60 ÷ 2 = 30 PPM",
+               howToUse: "시스템 사용 방법",
+               step1Title: "설비 정보 입력",
+               step1Desc: "설비명, 설계 PPM(이론적 용량), 설비 대수를 입력합니다. 목표 PPM이 자동으로 계산됩니다.",
+               step2Title: "실제 생산 데이터 입력",
+               step2Desc: "총 생산 시간(초)과 총 생산량(생산 셀 수)을 입력합니다.",
+               step3Title: "계산 결과 검토",
+               step3Desc: "시스템이 실적 PPM을 계산하고 달성 상태(달성/미달성)를 색상 표시기와 함께 표시합니다.",
+               step4Title: "모니터링에 추가",
+               step4Desc: "'모니터링에 추가' 버튼을 클릭하여 데이터를 저장합니다. 데이터는 테이블과 차트에 표시됩니다.",
+               keyMetrics: "주요 지표",
+               designPPMTitle: "설계 PPM",
+               designPPMDesc: "공장 사양에 따른 기계의 최대 이론적 용량.",
+               targetPPMTitle: "목표 PPM",
+               targetPPMDesc: "설계 PPM을 설비 대수로 나눈 값(라인 밸런싱용).",
+               actualPPMTitle: "실적 PPM",
+               actualPPMDesc: "시간 및 생산 데이터에서 계산된 실제 생산 속도.",
+               achievementTitle: "달성률 %",
+               achievementDesc: "목표 PPM 대비 실적 PPM의 백분율(≥100% = 달성).",
+               tipsTitle: "사용 팁",
+               tipsList: "<li>보고서 작성 시 Excel보내기 기능 사용</li><li>테이블의 휴지통 버튼으로 개별 레코드 삭제</li><li>팀 필요에 따라 언어 전환</li><li>막대 차트에서 달성 트렌드 모니터링</li>",
+               closeHelp: "닫기"
+           }
+       };
+
+       let currentLang = 'id';
+       let records = [];
+       let recordId = 0;
+       let chart = null;
+
+       function setLanguage(lang) {
+           currentLang = lang;
+           
+           // Update button states
+           document.querySelectorAll('.lang-btn').forEach(btn => {
+               btn.classList.remove('active');
+               if(btn.dataset.lang === lang) btn.classList.add('active');
+           });
+           
+           // Update all text elements
+           document.querySelectorAll('[data-i18n]').forEach(el => {
+               const key = el.dataset.i18n;
+               if(translations[lang][key]) {
+                   el.textContent = translations[lang][key];
+               }
+           });
+           
+           // Update placeholders
+           document.querySelectorAll('[data-placeholder]').forEach(el => {
+               const key = el.dataset.placeholder;
+               if(translations[lang][key]) {
+                   el.placeholder = translations[lang][key];
+               }
+           });
+           
+           // Refresh table to update status text
+           renderTable();
+           updateChart();
+       }
+
+       function openHelp() {
+           document.getElementById('helpModal').classList.add('active');
+           document.body.style.overflow = 'hidden';
+       }
+
+       function closeHelp() {
+           document.getElementById('helpModal').classList.remove('active');
+           document.body.style.overflow = 'auto';
+       }
+
+       function closeHelpOnBackground(event) {
+           if (event.target === document.getElementById('helpModal')) {
+               closeHelp();
+           }
+       }
+
+       function calculateTarget() {
+           const designPPM = parseFloat(document.getElementById('designPPM').value) || 0;
+           const machineCount = parseInt(document.getElementById('machineCount').value) || 1;
+           const targetPPM = machineCount > 0 ? designPPM / machineCount : 0;
+           document.getElementById('targetPPM').textContent = targetPPM.toFixed(2);
+           checkAchievement();
+       }
+
+       function calculateActual() {
+           const totalTime = parseFloat(document.getElementById('totalTime').value) || 0;
+           const totalOutput = parseFloat(document.getElementById('totalOutput').value) || 0;
+           
+           if (totalTime > 0 && totalOutput > 0) {
+               const timePerCell = totalTime / totalOutput;
+               const actualPPM = 60 / timePerCell;
+               document.getElementById('timePerCell').textContent = timePerCell.toFixed(2);
+               document.getElementById('actualPPM').textContent = actualPPM.toFixed(2);
+           } else {
+               document.getElementById('timePerCell').textContent = '0.00';
+               document.getElementById('actualPPM').textContent = '0.00';
+           }
+           checkAchievement();
+       }
+
+       function checkAchievement() {
+           const targetPPM = parseFloat(document.getElementById('targetPPM').textContent) || 0;
+           const actualPPM = parseFloat(document.getElementById('actualPPM').textContent) || 0;
+           const statusDiv = document.getElementById('achievementStatus');
+           const statusText = document.getElementById('achievementText');
+           const statusPercent = document.getElementById('achievementPercent');
+           const t = translations[currentLang];
+           
+           if (targetPPM > 0 && actualPPM > 0) {
+               statusDiv.classList.remove('hidden', 'status-achieved', 'status-not-achieved');
+               const percent = (actualPPM / targetPPM) * 100;
+               
+               if (actualPPM >= targetPPM) {
+                   statusDiv.classList.add('status-achieved');
+                   statusText.textContent = '✓ ' + t.achievedStatus;
+               } else {
+                   statusDiv.classList.add('status-not-achieved');
+                   statusText.textContent = '✗ ' + t.notAchievedStatus;
+               }
+               statusText.className = 'text-2xl font-bold text-white';
+               statusPercent.textContent = percent.toFixed(1) + '% ' + (currentLang === 'zh' || currentLang === 'jp' || currentLang === 'kr' ? '' : 'dari target');
+               statusDiv.classList.remove('hidden');
+           } else {
+               statusDiv.classList.add('hidden');
+           }
+       }
+
+       function addRecord() {
+           const t = translations[currentLang];
+           const machineName = document.getElementById('machineName').value.trim();
+           const designPPM = parseFloat(document.getElementById('designPPM').value);
+           const machineCount = parseInt(document.getElementById('machineCount').value) || 1;
+           const totalTime = parseFloat(document.getElementById('totalTime').value);
+           const totalOutput = parseFloat(document.getElementById('totalOutput').value);
+           
+           if (!machineName || !designPPM || !totalTime || !totalOutput) {
+               alert(t.fillAll);
+               return;
+           }
+           
+           const targetPPM = designPPM / machineCount;
+           const timePerCell = totalTime / totalOutput;
+           const actualPPM = 60 / timePerCell;
+           const achievementPercent = (actualPPM / targetPPM) * 100;
+           const isAchieved = actualPPM >= targetPPM;
+           
+           recordId++;
+           const record = {
+               id: recordId,
+               machineName,
+               designPPM,
+               machineCount,
+               targetPPM,
+               totalTime,
+               totalOutput,
+               timePerCell,
+               actualPPM,
+               achievementPercent,
+               isAchieved,
+               timestamp: new Date().toLocaleString(currentLang === 'id' ? 'id-ID' : currentLang === 'zh' ? 'zh-CN' : currentLang === 'jp' ? 'ja-JP' : currentLang === 'kr' ? 'ko-KR' : 'en-US')
+           };
+           
+           records.push(record);
+           renderTable();
+           updateChart();
+           updateStatistics();
+           clearForm();
+       }
+
+       function renderTable() {
+           const tbody = document.getElementById('tableBody');
+           const t = translations[currentLang];
+           
+           if (records.length === 0) {
+               tbody.innerHTML = `
+                   <tr id="emptyState">
+                       <td colspan="11" class="px-4 py-12 text-center text-slate-500">
+                           <i class="fas fa-inbox text-4xl mb-3 opacity-30"></i>
+                           <p>${t.emptyTitle}</p>
+                           <p class="text-xs mt-1">${t.emptySubtitle}</p>
+                       </td>
+                   </tr>
+               `;
+               return;
+           }
+           
+           tbody.innerHTML = records.map((rec, idx) => `
+               <tr class="table-row-enter hover:bg-slate-800/50 transition-colors" style="animation-delay: ${idx * 0.05}s">
+                   <td class="px-3 py-3 font-medium text-slate-400">#${rec.id}</td>
+                   <td class="px-3 py-3 font-semibold text-white">${rec.machineName}</td>
+                   <td class="px-3 py-3 text-cyan-400">${rec.designPPM.toFixed(2)}</td>
+                   <td class="px-3 py-3 text-orange-400">${rec.machineCount}</td>
+                   <td class="px-3 py-3 font-bold text-indigo-400">${rec.targetPPM.toFixed(2)}</td>
+                   <td class="px-3 py-3">${rec.totalTime.toFixed(1)}${currentLang === 'zh' || currentLang === 'jp' || currentLang === 'kr' ? '' : 's'}</td>
+                   <td class="px-3 py-3">${rec.totalOutput}</td>
+                   <td class="px-3 py-3 font-bold text-blue-400 text-lg">${rec.actualPPM.toFixed(2)}</td>
+                   <td class="px-3 py-3 text-center">
+                       <span class="px-2 py-1 rounded-full text-xs font-bold ${rec.isAchieved ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}">
+                           ${rec.isAchieved ? t.achievedStatus : t.notAchievedStatus}
+                       </span>
+                   </td>
+                   <td class="px-3 py-3 text-center font-mono ${rec.achievementPercent >= 100 ? 'text-emerald-400' : 'text-red-400'}">
+                       ${rec.achievementPercent.toFixed(1)}%
+                   </td>
+                   <td class="px-3 py-3 text-center">
+                       <button onclick="deleteRecord(${rec.id})" class="text-slate-500 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-400/10">
+                           <i class="fas fa-trash-alt"></i>
+                       </button>
+                   </td>
+               </tr>
+           `).join('');
+       }
+
+       function updateChart() {
+           const ctx = document.getElementById('ppmChart').getContext('2d');
+           const t = translations[currentLang];
+           
+           const labels = records.map(r => r.machineName);
+           const targetData = records.map(r => r.targetPPM);
+           const actualData = records.map(r => r.actualPPM);
+           const backgroundColors = records.map(r => r.isAchieved ? 'rgba(16, 185, 129, 0.8)' : 'rgba(239, 68, 68, 0.8)');
+           
+           if (chart) chart.destroy();
+           
+           chart = new Chart(ctx, {
+               type: 'bar',
+               data: {
+                   labels: labels,
+                   datasets: [
+                       {
+                           label: t.colTarget,
+                           data: targetData,
+                           backgroundColor: 'rgba(99, 102, 241, 0.3)',
+                           borderColor: 'rgba(99, 102, 241, 1)',
+                           borderWidth: 2,
+                           borderDash: [5, 5],
+                           type: 'line',
+                           pointRadius: 6,
+                           pointBackgroundColor: 'rgba(99, 102, 241, 1)',
+                           fill: false
+                       },
+                       {
+                           label: t.colActual,
+                           data: actualData,
+                           backgroundColor: backgroundColors,
+                           borderColor: backgroundColors.map(c => c.replace('0.8', '1')),
+                           borderWidth: 2,
+                           borderRadius: 6,
+                       }
+                   ]
+               },
+               options: {
+                   responsive: true,
+                   maintainAspectRatio: false,
+                   interaction: { mode: 'index', intersect: false },
+                   plugins: {
+                       legend: { labels: { color: '#94a3b8' } },
+                       tooltip: {
+                           backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                           titleColor: '#fff',
+                           bodyColor: '#cbd5e1',
+                           borderColor: 'rgba(255,255,255,0.1)',
+                           borderWidth: 1,
+                           callbacks: {
+                               afterLabel: function(context) {
+                                   if (context.datasetIndex === 1) {
+                                       const rec = records[context.dataIndex];
+                                       return `Achievement: ${rec.achievementPercent.toFixed(1)}%`;
+                                   }
+                               }
+                           }
+                       }
+                   },
+                   scales: {
+                       y: {
+                           beginAtZero: true,
+                           grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                           ticks: { color: '#94a3b8' },
+                           title: { display: true, text: 'PPM (Parts Per Minute)', color: '#64748b' }
+                       },
+                       x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                   }
+               }
+           });
+       }
+
+       function updateStatistics() {
+           const t = translations[currentLang];
+           document.getElementById('totalRecords').textContent = records.length;
+           
+           const achieved = records.filter(r => r.isAchieved).length;
+           const notAchieved = records.filter(r => !r.isAchieved).length;
+           
+           document.getElementById('achievedCount').textContent = achieved;
+           document.getElementById('notAchievedCount').textContent = notAchieved;
+           
+           if (records.length > 0) {
+               const avgPercent = records.reduce((sum, r) => sum + r.achievementPercent, 0) / records.length;
+               document.getElementById('avgAchievement').textContent = avgPercent.toFixed(1) + '%';
+           } else {
+               document.getElementById('avgAchievement').textContent = '0%';
+           }
+       }
+
+       function deleteRecord(id) {
+           records = records.filter(r => r.id !== id);
+           renderTable();
+           updateChart();
+           updateStatistics();
+       }
+
+       function clearAll() {
+           const t = translations[currentLang];
+           if (records.length === 0) return;
+           if (confirm(t.confirmClear)) {
+               records = [];
+               recordId = 0;
+               renderTable();
+               updateChart();
+               updateStatistics();
+           }
+       }
+
+       function clearForm() {
+           document.getElementById('machineName').value = '';
+           document.getElementById('designPPM').value = '';
+           document.getElementById('machineCount').value = '';
+           document.getElementById('totalTime').value = '';
+           document.getElementById('totalOutput').value = '';
+           document.getElementById('targetPPM').textContent = '0.00';
+           document.getElementById('timePerCell').textContent = '0.00';
+           document.getElementById('actualPPM').textContent = '0.00';
+           document.getElementById('achievementStatus').classList.add('hidden');
+       }
+
+       function exportToExcel() {
+           const t = translations[currentLang];
+           if (records.length === 0) {
+               alert(t.noData);
+               return;
+           }
+           
+           let csv = '\uFEFF';
+           csv += `${t.colNo},${t.colMachine},${t.colDesign},${t.colUnits},${t.colTarget}(${t.colTarget}),${t.colTime}(${t.colTime}),${t.colOutput}(${t.colOutput}),${t.colActual}(${t.colActual}),Achievement %,${t.colStatus},Timestamp\n`;
+           
+           records.forEach(rec => {
+               csv += `${rec.id},"${rec.machineName}",${rec.designPPM},${rec.machineCount},${rec.targetPPM.toFixed(2)},${rec.totalTime},${rec.totalOutput},${rec.actualPPM.toFixed(2)},${rec.achievementPercent.toFixed(2)}%,${rec.isAchieved ? t.achievedStatus : t.notAchievedStatus},${rec.timestamp}\n`;
+           });
+           
+           csv += `\n${t.statTotal},${records.length}\n`;
+           csv += `${t.statAchieved},${records.filter(r => r.isAchieved).length}\n`;
+           csv += `${t.statNotAchieved},${records.filter(r => !r.isAchieved).length}\n`;
+           csv += `${t.statAvg},${(records.reduce((sum, r) => sum + r.achievementPercent, 0) / records.length).toFixed(2)}%\n`;
+           
+           const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+           const link = document.createElement('a');
+           const url = URL.createObjectURL(blob);
+           link.setAttribute('href', url);
+           link.setAttribute('download', `PPM_Monitoring_${new Date().toISOString().slice(0,10)}.csv`);
+           link.style.visibility = 'hidden';
+           document.body.appendChild(link);
+           link.click();
+           document.body.removeChild(link);
+       }
+
+       // Initialize
+       document.addEventListener('DOMContentLoaded', function() {
+           setLanguage('id');
+       });
+   </script>
+</body>
+</html>
